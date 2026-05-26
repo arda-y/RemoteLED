@@ -1,0 +1,8 @@
+# all values can be changed to your liking, provided you know what you are doing
+services:
+  remoteled:
+    build: .
+    container_name: remoteled
+    restart: always
+    ports:
+      - "5566:5566"

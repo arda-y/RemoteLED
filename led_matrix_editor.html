@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>led matrix</title>
+  <script src="https://arda0.net/assets/tailwind.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+    :root {
+      --cell: 52px;
+      --gap: 5px;
+    }
+
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Poll dot ── */
+    .poll-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      transition: background 0.3s;
+      flex-shrink: 0;
+    }
+
+    .poll-dot.syncing {
+      background: #eab308;
+    }
+
+    .poll-dot.error {
+      background: #ef4444;
+    }
+
+    .poll-dot.paused {
+      background: #475569;
+    }
+
+    /* ── LED Grid ── */
+    .led-grid {
+      display: grid;
+      grid-template-columns: repeat(8, var(--cell));
+      grid-template-rows: repeat(8, var(--cell));
+      gap: var(--gap);
+      background: #020817;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid #1e293b;
+      box-shadow: inset 0 0 40px #000, 0 0 0 1px #0f172a;
+    }
+
+    .led-cell {
+      width: var(--cell);
+      height: var(--cell);
+      border-radius: 6px;
+      cursor: pointer;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      transition: transform 0.08s, box-shadow 0.08s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .led-cell::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.12) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .led-cell:hover {
+      transform: scale(1.08);
+    }
+
+    .led-cell.on {
+      border-color: transparent;
+    }
+
+    .led-cell.on[data-color="red"] {
+      background: #ff2222;
+      box-shadow: 0 0 10px #ff222288, 0 0 3px #ff2222;
+    }
+
+    .led-cell.on[data-color="green"] {
+      background: #22ff22;
+      box-shadow: 0 0 10px #22ff2288, 0 0 3px #22ff22;
+    }
+
+    .led-cell.on[data-color="blue"] {
+      background: #2266ff;
+      box-shadow: 0 0 10px #2266ff88, 0 0 3px #2266ff;
+    }
+
+    .led-cell.on[data-color="yellow"] {
+      background: #ffee22;
+      box-shadow: 0 0 10px #ffee2288, 0 0 3px #ffee22;
+    }
+
+    .led-cell.on[data-color="cyan"] {
+      background: #22ffee;
+      box-shadow: 0 0 10px #22ffee88, 0 0 3px #22ffee;
+    }
+
+    .led-cell.on[data-color="magenta"] {
+      background: #ff22ee;
+      box-shadow: 0 0 10px #ff22ee88, 0 0 3px #ff22ee;
+    }
+
+    .led-cell.on[data-color="white"] {
+      background: #ffffff;
+      box-shadow: 0 0 12px #ffffff99, 0 0 3px #fff;
+    }
+
+    /* ── Swatches ── */
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.1s, border-color 0.1s;
+      flex-shrink: 0;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .color-swatch.active {
+      border-color: #93c5fd;
+      transform: scale(1.15);
+    }
+
+    .color-swatch.eraser {
+      background: #1e293b;
+      border: 2px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #475569;
+      font-size: 14px;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .color-swatch.eraser.active {
+      border-color: #93c5fd;
+      color: #93c5fd;
+    }
+
+    /* ════════════════════════════
+       CHAT BUBBLE
+    ════════════════════════════ */
+    #chat-bubble {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    /* Panel: collapsed by default, slides up on .open */
+    #chat-panel {
+      width: 300px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+      max-height: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: max-height 0.28s ease, opacity 0.2s ease, transform 0.22s ease;
+    }
+
+    #chat-panel.open {
+      max-height: 440px;
+      opacity: 1;
+      pointer-events: all;
+      transform: translateY(0);
+    }
+
+    #chat-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #chat-messages {
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 280px;
+      scrollbar-width: thin;
+      scrollbar-color: #1e293b transparent;
+    }
+
+    .chat-empty {
+      color: #334155;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-align: center;
+      margin: auto;
+    }
+
+    .chat-msg {
+      font-size: 1.2em;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .chat-msg .who {
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #3b82f6;
+    }
+
+    .chat-msg .who.is-me {
+      color: #93c5fd;
+    }
+
+    .chat-msg .body {
+      font-size: 11px;
+      color: #94a3b8;
+      word-break: break-word;
+      line-height: 1.5;
+    }
+
+    .chat-msg .ts {
+      font-size: 9px;
+      color: #334155;
+    }
+
+    #chat-input-row {
+      padding: 10px 14px;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    #chat-input {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      color: #bae6fd;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      padding: 6px 10px;
+      outline: none;
+      transition: border-color 0.15s;
+      min-width: 0;
+    }
+
+    #chat-input:focus {
+      border-color: #3b82f6;
+    }
+
+    #chat-input::placeholder {
+      color: #334155;
+    }
+
+    #chat-input:disabled {
+      opacity: 0.4;
+    }
+
+    #chat-send {
+      background: transparent;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      color: #475569;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      padding: 6px 10px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    #chat-send:hover {
+      color: #93c5fd;
+      border-color: #3b82f6;
+    }
+
+    #chat-send:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    /* Toggle button */
+    #chat-toggle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #93c5fd;
+      font-size: 18px;
+      transition: background 0.15s, border-color 0.15s;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    #chat-toggle:hover {
+      background: #273548;
+      border-color: #3b82f6;
+    }
+
+    #chat-unread {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #3b82f6;
+      border: 2px solid #0f172a;
+      display: none;
+    }
+
+    #chat-unread.visible {
+      display: block;
+    }
+
+    @media (max-width: 480px) {
+      #chat-panel {
+        width: calc(100vw - 48px);
+      }
+
+      #chat-bubble {
+        bottom: 16px;
+        right: 16px;
+      }
+    }
+  </style>
+</head>
+
+<header class="w-full max-w-2xl mx-auto px-4 py-8 flex justify-between items-end">
+  <div class="flex flex-col gap-1">
+    <a href="https://arda0.net" target="_self"
+      class="text-[10px] font-bold text-blue-400 hover:text-blue-300 transition-colors tracking-[0.2em] uppercase flex items-center gap-2">
+      <span>←</span> back to home
+    </a>
+    <h1 class="text-3xl font-black text-white tracking-tight">
+      led<span class="text-blue-500">matrix</span>
+    </h1>
+  </div>
+</header>
+
+<div class="max-w-2xl mx-auto px-4 mb-8">
+  <div class="h-[1px] w-full bg-gradient-to-r from-transparent via-slate-800 to-transparent"></div>
+</div>
+
+<main class="flex flex-col gap-6 max-w-2xl mx-auto px-4 pb-16">
+
+  <h2 class="text-[10px] font-bold text-slate-500 tracking-[0.2em] px-2 uppercase">8×8 led matrix editor</h2>
+
+  <!-- Status bar -->
+  <div class="rounded-xl border border-slate-800 bg-slate-900/40 px-5 py-3 flex items-center gap-3">
+    <div class="poll-dot" id="pollDot"></div>
+    <span id="pollStatus" class="text-[10px] font-bold text-slate-400 tracking-[0.15em] uppercase"
+      style="font-family:'Share Tech Mono',monospace">Initializing...</span>
+    <span class="text-slate-700 ml-auto text-[10px]" style="font-family:'Share Tech Mono',monospace" id="lastSync">never
+      synced</span>
+  </div>
+
+  <!-- Grid panel -->
+  <div class="rounded-xl border border-slate-800 bg-slate-900/40 p-6 flex justify-center">
+    <div class="led-grid" id="ledGrid"></div>
+  </div>
+
+  <!-- Toolbar panel -->
+  <div class="rounded-xl border border-slate-800 bg-slate-900/40 px-5 py-4 flex flex-wrap items-center gap-3">
+    <span class="text-[10px] font-bold text-slate-500 tracking-[0.2em] uppercase mr-1"
+      style="font-family:'Share Tech Mono',monospace">brush</span>
+    <div class="color-swatch active" data-color="red" style="background:#ff2222;"></div>
+    <div class="color-swatch" data-color="green" style="background:#22ff22;"></div>
+    <div class="color-swatch" data-color="blue" style="background:#2266ff;"></div>
+    <div class="color-swatch" data-color="yellow" style="background:#ffee22;"></div>
+    <div class="color-swatch" data-color="cyan" style="background:#22ffee;"></div>
+    <div class="color-swatch" data-color="magenta" style="background:#ff22ee;"></div>
+    <div class="color-swatch" data-color="white" style="background:#ffffff;"></div>
+    <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
+    <div class="color-swatch eraser" data-color="off" title="Erase">✕</div>
+    <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
+    <button id="clearBtn"
+      class="text-[10px] font-bold uppercase tracking-widest text-slate-500 hover:text-slate-300 border border-slate-700 hover:border-slate-500 bg-transparent px-3 py-1.5 rounded transition"
+      style="font-family:'Share Tech Mono',monospace">
+      clear all
+    </button>
+  </div>
+
+  <!-- Pixel info -->
+  <div class="flex justify-end px-2">
+    <span id="pixelInfo" class="text-[10px] text-slate-600" style="font-family:'Share Tech Mono',monospace">ready</span>
+  </div>
+
+</main>
+
+<!-- ════════════════════════════
+     FLOATING CHAT BUBBLE
+════════════════════════════ -->
+<div id="chat-bubble">
+
+  <div id="chat-panel">
+    <!-- header -->
+    <div id="chat-header">
+      <div class="poll-dot" id="chatDot"></div>
+      <span class="text-[10px] font-bold text-slate-400 tracking-[0.15em] uppercase">live chat</span>
+      <span id="chatUsername" class="text-[9px] text-slate-600 ml-auto"></span>
+    </div>
+    <!-- messages -->
+    <div id="chat-messages">
+      <span class="chat-empty">no messages yet</span>
+    </div>
+    <!-- input -->
+    <div id="chat-input-row">
+      <input id="chat-input" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="message…" />
+      <button id="chat-send">send</button>
+    </div>
+  </div>
+
+  <button id="chat-toggle" title="open chat">
+    <span id="chat-unread"></span>
+    &#x2665;
+  </button>
+
+</div>
+
+<script>
+  // ════════════════════════════════════════════
+  // LED MATRIX
+  // ════════════════════════════════════════════
+  const COLOR_MAP = {
+    red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1],
+    yellow: [1, 1, 0], cyan: [0, 1, 1], magenta: [1, 0, 1],
+    white: [1, 1, 1], off: [0, 0, 0],
+  };
+  const HEX_MAP = {
+    red: "#ff2222", green: "#22ff22", blue: "#2266ff",
+    yellow: "#ffee22", cyan: "#22ffee", magenta: "#ff22ee",
+    white: "#ffffff", off: "#111"
+  };
+
+  let matrix = Array.from({ length: 64 }, () => [0, 0, 0]);
+  let brushColor = 'red';
+  let isPainting = false;
+  let pollSuppressed = false;
+  let pushTimer = null;
+  let suppressTimer = null;
+
+  const grid = document.getElementById('ledGrid');
+  const dot = document.getElementById('pollDot');
+  const statusEl = document.getElementById('pollStatus');
+  const lastSyncEl = document.getElementById('lastSync');
+  const pixelInfoEl = document.getElementById('pixelInfo');
+
+  function rgbToColorName(rgb) {
+    if (!rgb) return 'off';
+    const r = Number(rgb[0]), g = Number(rgb[1]), b = Number(rgb[2]);
+    for (const [name, val] of Object.entries(COLOR_MAP)) {
+      if (val[0] === r && val[1] === g && val[2] === b) return name;
+    }
+    return 'off';
+  }
+
+  function buildGrid() {
+    grid.innerHTML = '';
+    for (let i = 0; i < 64; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'led-cell';
+      cell.dataset.index = i;
+      const startPaint = () => { isPainting = true; paint(i); };
+      cell.addEventListener('mousedown', startPaint);
+      cell.addEventListener('mouseenter', () => { if (isPainting) paint(i); });
+      cell.addEventListener('touchstart', (e) => { e.preventDefault(); startPaint(); });
+      grid.appendChild(cell);
+    }
+    window.addEventListener('mouseup', () => isPainting = false);
+    window.addEventListener('touchend', () => isPainting = false);
+  }
+
+  function renderMatrix() {
+    const cells = grid.querySelectorAll('.led-cell');
+    cells.forEach((cell, i) => {
+      const colorName = rgbToColorName(matrix[i]);
+      if (colorName === 'off') {
+        cell.classList.remove('on');
+        cell.style.backgroundColor = '';
+        cell.style.boxShadow = '';
+      } else {
+        cell.classList.add('on');
+        cell.dataset.color = colorName;
+        const colorHex = HEX_MAP[colorName];
+        cell.style.backgroundColor = colorHex;
+        cell.style.boxShadow = `0 0 10px ${colorHex}88, 0 0 3px ${colorHex}`;
+      }
+    });
+  }
+
+  async function pollBackend() {
+    if (pollSuppressed) return;
+    const url = 'https://arda0.net/remoteled/table';
+    dot.className = 'poll-dot syncing';
+    statusEl.textContent = 'Syncing...';
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      const data = await res.json();
+      const rawTable = data.table || data;
+      const newMatrix = [];
+      for (let i = 0; i < 64; i++) {
+        const val = rawTable[i] || rawTable[i.toString()];
+        newMatrix[i] = Array.isArray(val) ? val.map(Number) : [0, 0, 0];
+      }
+      matrix = newMatrix;
+      renderMatrix();
+      dot.className = 'poll-dot';
+      statusEl.textContent = 'Live';
+      lastSyncEl.textContent = 'last sync: ' + new Date().toLocaleTimeString();
+    } catch (e) {
+      dot.className = 'poll-dot error';
+      statusEl.textContent = 'Offline';
+      console.error("Poll Error:", e);
+    }
+  }
+
+  async function pushToBackend() {
+    try {
+      await fetch('https://arda0.net/remoteled/table', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ table: matrix })
+      });
+    } catch (e) { console.error("Push Error:", e); }
+  }
+
+  function paint(idx) {
+    matrix[idx] = [...COLOR_MAP[brushColor]];
+    renderMatrix();
+    pixelInfoEl.textContent = `pixel ${idx} → ${brushColor}`;
+    pollSuppressed = true;
+    dot.className = 'poll-dot paused';
+    statusEl.textContent = 'Painting...';
+    clearTimeout(suppressTimer);
+    suppressTimer = setTimeout(() => { pollSuppressed = false; }, 2000);
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushToBackend, 150);
+  }
+
+  document.querySelectorAll('.color-swatch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      document.querySelector('.color-swatch.active').classList.remove('active');
+      sw.classList.add('active');
+      brushColor = sw.dataset.color;
+    });
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    matrix = Array.from({ length: 64 }, () => [0, 0, 0]);
+    renderMatrix();
+    pushToBackend();
+  });
+
+  buildGrid();
+  pollBackend();
+  setInterval(pollBackend, 2500);
+
+
+  // ════════════════════════════════════════════
+  // CHAT
+  // ════════════════════════════════════════════
+  const CHAT_URL = 'https://arda0.net/remoteled/chat';
+  const POLL_WHEN_OPEN = 3000;
+  const POLL_WHEN_CLOSED = 8000;
+
+  let chatOpen = false;
+  let chatUsername = null;
+  let seenIds = new Set();
+  let chatPollTimer = null;
+
+  const chatPanel = document.getElementById('chat-panel');
+  const chatToggleBtn = document.getElementById('chat-toggle');
+  const chatDot = document.getElementById('chatDot');
+  const chatUnread = document.getElementById('chat-unread');
+  const chatMessages = document.getElementById('chat-messages');
+  const chatInput = document.getElementById('chat-input');
+  const chatSend = document.getElementById('chat-send');
+  const chatUsernameEl = document.getElementById('chatUsername');
+
+  // ── Toggle ──
+  chatToggleBtn.addEventListener('click', () => {
+    chatOpen = !chatOpen;
+    chatPanel.classList.toggle('open', chatOpen);
+    if (chatOpen) {
+      chatUnread.classList.remove('visible');
+      fetchChat();
+      setTimeout(() => chatInput.focus(), 250);
+    }
+    reschedulePoll();
+  });
+
+  // ── Send ──
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+  });
+  chatSend.addEventListener('click', sendChat);
+
+  async function fetchChat() {
+    chatDot.className = 'poll-dot syncing';
+    try {
+      const res = await fetch(CHAT_URL, { cache: 'no-store' });
+      const data = await res.json();
+
+      // Accept { messages: [...], username: "..." } or plain array
+      const msgs = Array.isArray(data) ? data : (data.messages || []);
+
+      if (!chatUsername && data.username) {
+        chatUsername = data.username;
+        chatUsernameEl.textContent = chatUsername;
+        updatePlaceholder();
+      }
+
+      renderMessages(msgs);
+      chatDot.className = 'poll-dot';
+    } catch (e) {
+      chatDot.className = 'poll-dot error';
+      console.error('Chat fetch error:', e);
+    }
+  }
+
+  function renderMessages(msgs) {
+    const firstLoad = seenIds.size === 0;
+    let hasNew = false;
+
+    msgs.forEach(m => {
+      const id = m.id ?? (m.username + '|' + m.time + '|' + m.message);
+      if (!seenIds.has(id)) {
+        if (!firstLoad) hasNew = true;
+        seenIds.add(id);
+      }
+    });
+
+    if (hasNew && !chatOpen) chatUnread.classList.add('visible');
+
+    if (!msgs.length) {
+      chatMessages.innerHTML = '<span class="chat-empty">no messages yet</span>';
+      return;
+    }
+
+    chatMessages.innerHTML = msgs.map(m => {
+      const isMe = chatUsername && m.username === chatUsername;
+      return `<div class="chat-msg">
+        <span class="who${isMe ? ' is-me' : ''}">${esc(m.username)}${isMe ? ' ·&nbsp;you' : ''}</span>
+        <span class="body">${esc(m.message)}</span>
+      </div>`;
+    }).join('');
+
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  async function sendChat() {
+    const raw = chatInput.value.replace(/[\r\n]/g, '').trim().slice(0, 80);
+    if (!raw) return;
+
+    chatInput.value = '';
+    chatInput.disabled = true;
+    chatSend.disabled = true;
+
+    try {
+      await fetch(`${CHAT_URL}?message=${encodeURIComponent(raw)}`, { method: 'POST' });
+      await fetchChat();
+    } catch (e) {
+      console.error('Chat send error:', e);
+    } finally {
+      chatInput.disabled = false;
+      chatSend.disabled = false;
+      chatInput.focus();
+    }
+  }
+
+  function updatePlaceholder() {
+    chatInput.placeholder = chatUsername ? `message as ${chatUsername}` : 'message…';
+  }
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function reschedulePoll() {
+    clearTimeout(chatPollTimer);
+    const delay = chatOpen ? POLL_WHEN_OPEN : POLL_WHEN_CLOSED;
+    chatPollTimer = setTimeout(function tick() {
+      fetchChat();
+      chatPollTimer = setTimeout(tick, chatOpen ? POLL_WHEN_OPEN : POLL_WHEN_CLOSED);
+    }, delay);
+  }
+
+  // Init: silent background poll so the unread dot can light up
+  fetchChat();
+  reschedulePoll();
+</script>
+
+</html>
