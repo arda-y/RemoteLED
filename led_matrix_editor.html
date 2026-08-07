@@ -411,7 +411,6 @@
     <div class="color-swatch" data-color="cyan" style="background:#22ffee;"></div>
     <div class="color-swatch" data-color="magenta" style="background:#ff22ee;"></div>
     <div class="color-swatch" data-color="white" style="background:#ffffff;"></div>
-    <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
     <div class="color-swatch" data-color="orange" style="background:#ff8800;"></div>
     <div class="color-swatch" data-color="purple" style="background:#8800ff;"></div>
     <div class="color-swatch" data-color="teal" style="background:#00ff88;"></div>
@@ -427,11 +426,6 @@
     <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
     <div class="color-swatch eraser" data-color="off" title="Erase">✕</div>
     <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
-    <button id="clearBtn"
-      class="text-[10px] font-bold uppercase tracking-widest text-slate-500 hover:text-slate-300 border border-slate-700 hover:border-slate-500 bg-transparent px-3 py-1.5 rounded transition"
-      style="font-family:'Share Tech Mono',monospace">
-      clear all
-    </button>
   </div>
 
   <!-- Pixel info -->
@@ -613,11 +607,7 @@
     });
   });
 
-  document.getElementById('clearBtn').addEventListener('click', () => {
-    matrix = Array.from({ length: 64 }, () => [0, 0, 0]);
-    renderMatrix();
-    pushToBackend();
-  });
+
 
   buildGrid();
   pollBackend();
