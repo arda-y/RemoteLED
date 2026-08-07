@@ -412,6 +412,19 @@
     <div class="color-swatch" data-color="magenta" style="background:#ff22ee;"></div>
     <div class="color-swatch" data-color="white" style="background:#ffffff;"></div>
     <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
+    <div class="color-swatch" data-color="orange" style="background:#ff8800;"></div>
+    <div class="color-swatch" data-color="purple" style="background:#8800ff;"></div>
+    <div class="color-swatch" data-color="teal" style="background:#00ff88;"></div>
+    <div class="color-swatch" data-color="pink" style="background:#ff88aa;"></div>
+    <div class="color-swatch" data-color="lime" style="background:#88ff00;"></div>
+    <div class="color-swatch" data-color="rose" style="background:#ff0088;"></div>
+    <div class="color-swatch" data-color="cobalt" style="background:#0088ff;"></div>
+    <div class="color-swatch" data-color="mint" style="background:#88ffaa;"></div>
+    <div class="color-swatch" data-color="periwinkle" style="background:#8888ff;"></div>
+    <div class="color-swatch" data-color="chartreuse" style="background:#aaff88;"></div>
+    <div class="color-swatch" data-color="aquamarine" style="background:#88ffff;"></div>
+    <div class="color-swatch" data-color="orchid" style="background:#ff88ff;"></div>
+    <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
     <div class="color-swatch eraser" data-color="off" title="Erase">✕</div>
     <div class="h-7 w-[1px] bg-slate-800 mx-1"></div>
     <button id="clearBtn"
@@ -466,11 +479,25 @@
     red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1],
     yellow: [1, 1, 0], cyan: [0, 1, 1], magenta: [1, 0, 1],
     white: [1, 1, 1], off: [0, 0, 0],
+
+    // EXPERIMENTAL ratio colors (max term 2), matching base.py's _Color class
+    orange: [2, 1, 0], purple: [1, 0, 2], teal: [0, 2, 1],
+    pink: [2, 1, 1], lime: [1, 2, 0],
+    rose: [2, 0, 1], cobalt: [0, 1, 2],
+    mint: [1, 2, 1], periwinkle: [1, 1, 2],
+    chartreuse: [2, 2, 1], aquamarine: [1, 2, 2], orchid: [2, 1, 2],
   };
+
   const HEX_MAP = {
     red: "#ff2222", green: "#22ff22", blue: "#2266ff",
     yellow: "#ffee22", cyan: "#22ffee", magenta: "#ff22ee",
-    white: "#ffffff", off: "#111"
+    white: "#ffffff", off: "#111",
+
+    orange: "#ff8800", purple: "#8800ff", teal: "#00ff88",
+    pink: "#ff88aa", lime: "#88ff00",
+    rose: "#ff0088", cobalt: "#0088ff",
+    mint: "#88ffaa", periwinkle: "#8888ff",
+    chartreuse: "#aaff88", aquamarine: "#88ffff", orchid: "#ff88ff",
   };
 
   let matrix = Array.from({ length: 64 }, () => [0, 0, 0]);
@@ -492,7 +519,7 @@
     for (const [name, val] of Object.entries(COLOR_MAP)) {
       if (val[0] === r && val[1] === g && val[2] === b) return name;
     }
-    return 'off';
+    return 'off'; // no exact ratio match found (e.g. live device-scaled value)
   }
 
   function buildGrid() {
@@ -531,7 +558,7 @@
 
   async function pollBackend() {
     if (pollSuppressed) return;
-    const url = 'https://arda0.net/remoteled/table';
+    const url = 'https://arda0.net/mira/table';
     dot.className = 'poll-dot syncing';
     statusEl.textContent = 'Syncing...';
     try {
@@ -557,7 +584,7 @@
 
   async function pushToBackend() {
     try {
-      await fetch('https://arda0.net/remoteled/table', {
+      await fetch('https://arda0.net/mira/table', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ table: matrix })
@@ -600,7 +627,7 @@
   // ════════════════════════════════════════════
   // CHAT
   // ════════════════════════════════════════════
-  const CHAT_URL = 'https://arda0.net/remoteled/chat';
+  const CHAT_URL = 'https://arda0.net/mira/chat';
   const POLL_WHEN_OPEN = 3000;
   const POLL_WHEN_CLOSED = 8000;
 

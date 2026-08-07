@@ -1,8 +1,8 @@
 # all values can be changed to your liking, provided you know what you are doing
 services:
-  remoteled:
+  mira:
     build: .
-    container_name: remoteled
+    container_name: mira
     restart: always
     ports:
       - "5566:5566"
